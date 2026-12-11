@@ -81,6 +81,7 @@ final class LDAPFailoverServer extends LDAPEmbeddedServer implements AutoCloseab
         properties.setProperty(PROPERTY_BIND_PORT, "0");
         properties.setProperty(PROPERTY_BIND_LDAPS_PORT, "0");
         properties.setProperty(PROPERTY_ENABLE_SSL, "true");
+        properties.setProperty(PROPERTY_ENABLE_STARTTLS, "true");
         properties.setProperty("keystoreFile", TlsMaterial.CERTIFICATES.getServerKeyStorePath());
         properties.setProperty("certificatePassword", TlsMaterial.CERTIFICATES.getServerKeyStorePassword());
         properties.setProperty(PROPERTY_PPOLICY_ENABLED, "true");
