@@ -18,6 +18,7 @@ package org.keycloak.authorization.jpa.store;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -32,9 +33,11 @@ import org.keycloak.authorization.jpa.entities.ResourceAttributeEntity;
 import org.keycloak.authorization.jpa.entities.ResourceEntity;
 import org.keycloak.authorization.jpa.entities.ScopeEntity;
 import org.keycloak.authorization.model.AbstractAuthorizationModel;
+import org.keycloak.authorization.model.PermissionTicket;
 import org.keycloak.authorization.model.Resource;
 import org.keycloak.authorization.model.ResourceServer;
 import org.keycloak.authorization.model.Scope;
+import org.keycloak.authorization.store.PermissionTicketStore;
 import org.keycloak.authorization.store.StoreFactory;
 import org.keycloak.common.util.MultivaluedHashMap;
 import org.keycloak.models.ModelValidationException;
@@ -165,14 +168,38 @@ public class ResourceAdapter extends AbstractAuthorizationModel implements Resou
         for (Scope scope : toUpdate) {
             ids.add(scope.getId());
         }
+        Set<String> removedScopeIds = new HashSet<>();
         Iterator<ScopeEntity> it = entity.getScopes().iterator();
         while (it.hasNext()) {
             ScopeEntity next = it.next();
-            if (!ids.contains(next.getId())) it.remove();
-            else ids.remove(next.getId());
+            if (!ids.contains(next.getId())) {
+                removedScopeIds.add(next.getId());
+                it.remove();
+            } else ids.remove(next.getId());
         }
         for (String addId : ids) {
             entity.getScopes().add(em.getReference(ScopeEntity.class, addId));
+        }
+        removeTicketsOfScopes(removedScopeIds);
+    }
+
+    private void removeTicketsOfScopes(Set<String> scopeIds) {
+        if (scopeIds.isEmpty()) {
+            return;
+        }
+        // only remove tickets of this resource, tickets of other resources using the same scopes must be left untouched
+        PermissionTicketStore ticketStore = storeFactory.getPermissionTicketStore();
+        ResourceServer resourceServer = getResourceServer();
+        for (String scopeId : scopeIds) {
+            Map<PermissionTicket.FilterOption, String> filters = new EnumMap<>(PermissionTicket.FilterOption.class);
+            filters.put(PermissionTicket.FilterOption.RESOURCE_ID, getId());
+            filters.put(PermissionTicket.FilterOption.SCOPE_ID, scopeId);
+            // the tickets must be removed regardless of whether the current user is their owner or requester
+            filters.put(PermissionTicket.FilterOption.IS_ADMIN, Boolean.TRUE.toString());
+
+            for (PermissionTicket ticket : ticketStore.find(resourceServer, filters, null, null)) {
+                ticketStore.delete(ticket.getId());
+            }
         }
     }
 
