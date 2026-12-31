@@ -139,6 +139,8 @@ public class UserAttributeWorkflowConditionProvider implements WorkflowCondition
         if (expectedAttribute == null) {
             throw new WorkflowInvalidStateException("workflowConditionAttributeNotSet");
         }
+        // Validate the configuration by parsing it
+        parseKeyValuePair(expectedAttribute);
     }
 
     @Override
